@@ -85,6 +85,7 @@ impl<'ir> FunctionGenerator<'ir> {
             ast::CodeBlockStmtInner::Continue(_) => self.handle_continue_stmt(con_label),
             ast::CodeBlockStmtInner::Break(_) => self.handle_break_stmt(bre_label),
             ast::CodeBlockStmtInner::Null(_) => Ok(()),
+            ast::CodeBlockStmtInner::For(_) => todo!(),
         }
     }
 
@@ -459,6 +460,7 @@ impl<'ir> FunctionGenerator<'ir> {
             ast::ExprUnitInner::Reference(id) => {
                 return self.handle_reference_expr(id);
             }
+            ast::ExprUnitInner::Float(_) => todo!(),
         }?;
 
         Ok(match operand.dtype() {
@@ -508,7 +510,13 @@ impl<'ir> FunctionGenerator<'ir> {
     fn handle_arith_expr(&mut self, expr: &ast::ArithExpr) -> Result<Operand, Error> {
         match &expr.inner {
             ast::ArithExprInner::ArithBiOpExpr(expr) => self.handle_arith_biop_expr(expr),
-            ast::ArithExprInner::ExprUnit(unit) => self.handle_expr_unit(unit),
+            ast::ArithExprInner::CastExpr(cast) => {
+                if cast.target_type.is_some() {
+                    todo!("cast IR generation")
+                } else {
+                    self.handle_expr_unit(&cast.expr)
+                }
+            }
         }
     }
 

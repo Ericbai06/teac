@@ -1,4 +1,5 @@
 use crate::ast;
+use crate::parser::common::parse_float;
 
 use super::common::{get_pos, grammar_error, parse_num, Pair, ParseResult, Rule};
 use super::ParseContext;
@@ -257,20 +258,20 @@ impl<'a> ParseContext<'a> {
             return Err(grammar_error("arith_term", &pair_for_error));
         }
 
-        let first_unit = self.parse_expr_unit(inner_pairs[0].clone())?;
+        let first_cast = self.parse_cast_expr(inner_pairs[0].clone())?;
         let mut expr = Box::new(ast::ArithExpr {
-            pos: first_unit.pos,
-            inner: ast::ArithExprInner::ExprUnit(first_unit),
+            pos: first_cast.expr.pos,
+            inner: ast::ArithExprInner::CastExpr(first_cast),
         });
 
         let mut i = 1;
         while i < inner_pairs.len() {
             if inner_pairs[i].as_rule() == Rule::arith_mul_op {
                 let op = self.parse_arith_mul_op(inner_pairs[i].clone())?;
-                let right_unit = self.parse_expr_unit(inner_pairs[i + 1].clone())?;
+                let right_cast = self.parse_cast_expr(inner_pairs[i + 1].clone())?;
                 let right = Box::new(ast::ArithExpr {
-                    pos: right_unit.pos,
-                    inner: ast::ArithExprInner::ExprUnit(right_unit),
+                    pos: right_cast.expr.pos,
+                    inner: ast::ArithExprInner::CastExpr(right_cast),
                 });
 
                 expr = Box::new(ast::ArithExpr {
@@ -312,6 +313,21 @@ impl<'a> ParseContext<'a> {
             }
         }
         Err(grammar_error("arith_mul_op", &pair_for_error))
+    }
+    
+    fn parse_cast_expr(&self, pair: Pair) -> ParseResult<Box<ast::CastExpr>> {
+        let mut inner = pair.into_inner();
+        let expr_unit_pair = inner.next().unwrap();
+        let expr = self.parse_expr_unit(expr_unit_pair)?;
+        let target_type = if let Some(type_pair) = inner.next() {
+            self.parse_type_spec(type_pair)?
+        } else {
+            None
+        };
+        Ok(Box::new(ast::CastExpr {
+            expr,
+            target_type,
+        }))
     }
 
     pub(crate) fn parse_expr_unit(&self, pair: Pair) -> ParseResult<Box<ast::ExprUnit>> {
@@ -355,6 +371,25 @@ impl<'a> ParseContext<'a> {
             return Ok(Box::new(ast::ExprUnit {
                 pos,
                 inner: ast::ExprUnitInner::Num(num),
+            }));
+        }
+
+        if filtered.len() == 1 && filtered[0].as_rule() == Rule::float_literal {
+            let f: f32 = parse_float(filtered[0].clone())?;
+            return Ok(Box::new(ast::ExprUnit {
+                pos,
+                inner: ast::ExprUnitInner::Float(f),
+            }));
+        }
+        // 负浮点
+        if filtered.len() == 2
+            && filtered[0].as_rule() == Rule::op_sub
+            && filtered[1].as_rule() == Rule::float_literal
+        {
+            let f: f32 = parse_float(filtered[1].clone())?;
+            return Ok(Box::new(ast::ExprUnit {
+                pos,
+                inner: ast::ExprUnitInner::Float(-f),
             }));
         }
 

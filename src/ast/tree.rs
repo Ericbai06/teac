@@ -202,7 +202,12 @@ impl DisplayAsTree for VarDef {
     ) -> Result<(), Error> {
         let prefix = tree_indent(indent_levels, is_last);
         match &self.inner {
-            VarDefInner::Scalar(s) => writeln!(f, "{}{} = {}", prefix, self.identifier, s.val),
+            VarDefInner::Scalar(s) => {
+                writeln!(f, "{}{} =", prefix, self.identifier)?;
+                let mut new_indent = indent_levels.to_vec();
+                new_indent.push(is_last);
+                s.val.fmt_tree(f, &new_indent, true)
+            }
             VarDefInner::Array(a) => match &a.initializer {
                 ArrayInitializer::ExplicitList(vals) => {
                     writeln!(f, "{}{} = {:?}", prefix, self.identifier, vals)
@@ -294,6 +299,7 @@ impl DisplayAsTree for CodeBlockStmtInner {
             CodeBlockStmtInner::Continue(stmt) => stmt.fmt_tree(f, indent_levels, is_last),
             CodeBlockStmtInner::Break(stmt) => stmt.fmt_tree(f, indent_levels, is_last),
             CodeBlockStmtInner::Null(stmt) => stmt.fmt_tree(f, indent_levels, is_last),
+            CodeBlockStmtInner::For(stmt) => stmt.fmt_tree(f, indent_levels, is_last),
         }
     }
 }
@@ -416,6 +422,18 @@ impl DisplayAsTree for NullStmt {
         writeln!(f, "{}NullStmt", tree_indent(indent_levels, is_last))
     }
 }
+
+  impl DisplayAsTree for ForStmt {
+      fn fmt_tree(&self, f: &mut Formatter<'_>, indent_levels: &[bool], is_last: bool) -> Result<(), Error> {                                                                                                                                                                             
+          writeln!(f, "{}ForStmt {} in {}..{}",
+              tree_indent(indent_levels, is_last),                                                                                                                                                                                                                                        
+              self.var, self.start, self.end                                                                                                                                                                                                                                            
+          )?;                                                                                                                                                                                                                                                                           
+          let mut new_indent = indent_levels.to_vec();
+          new_indent.push(is_last);
+          self.body.fmt_tree(f, &new_indent, true)
+      }
+  }
 impl DisplayAsTree for LeftVal {
     fn fmt_tree(
         &self,
@@ -518,7 +536,7 @@ impl DisplayAsTree for ArithExpr {
         new_indent.push(is_last);
         match &self.inner {
             ArithExprInner::ArithBiOpExpr(expr) => expr.fmt_tree(f, &new_indent, true),
-            ArithExprInner::ExprUnit(unit) => unit.fmt_tree(f, &new_indent, true),
+            ArithExprInner::CastExpr(cast) => cast.fmt_tree(f, &new_indent, true),
         }
     }
 }
@@ -584,6 +602,24 @@ impl DisplayAsTree for ArithBiOpExpr {
     }
 }
 
+impl DisplayAsTree for CastExpr {
+    fn fmt_tree(
+        &self,
+        f: &mut Formatter<'_>,
+        indent_levels: &[bool],
+        is_last: bool,
+    ) -> Result<(), Error> {
+        if let Some(ty) = &self.target_type {
+            writeln!(f, "{}CastExpr as {}", tree_indent(indent_levels, is_last), ty)?;
+            let mut new_indent = indent_levels.to_vec();
+            new_indent.push(is_last);
+            self.expr.fmt_tree(f, &new_indent, true)
+        } else {
+            self.expr.fmt_tree(f, indent_levels, is_last)
+        }
+    }
+}
+
 impl DisplayAsTree for ExprUnit {
     fn fmt_tree(
         &self,
@@ -604,6 +640,7 @@ impl DisplayAsTree for ExprUnit {
             ExprUnitInner::Reference(id) => {
                 writeln!(f, "{}Ref({})", tree_indent(&new_indent, true), id)
             }
+            ExprUnitInner::Float(val) => writeln!(f, "{}Float({:?})", tree_indent(&new_indent, true), val),
         }
     }
 }

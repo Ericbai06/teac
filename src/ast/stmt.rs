@@ -1,3 +1,4 @@
+use crate::ast::ArithExpr;
 use super::decl::VarDeclStmt;
 use super::expr::{BoolUnit, FnCall, LeftVal, RightVal};
 
@@ -40,6 +41,14 @@ pub struct WhileStmt {
 }
 
 #[derive(Debug, Clone)]
+pub struct ForStmt {
+    pub var: String,
+    pub start: Box<ArithExpr>,
+    pub end: Box<ArithExpr>,
+    pub body: CodeBlockStmtList,
+}
+
+#[derive(Debug, Clone)]
 pub enum CodeBlockStmtInner {
     VarDecl(Box<VarDeclStmt>),
     Assignment(Box<AssignmentStmt>),
@@ -50,6 +59,7 @@ pub enum CodeBlockStmtInner {
     Continue(Box<ContinueStmt>),
     Break(Box<BreakStmt>),
     Null(Box<NullStmt>),
+    For(Box<ForStmt>),
 }
 
 #[derive(Debug, Clone)]

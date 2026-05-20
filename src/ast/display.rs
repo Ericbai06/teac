@@ -8,6 +8,7 @@ use std::fmt::{Display, Error, Formatter};
 impl Display for BuiltIn {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), Error> {
         match self {
+            BuiltIn::F32 => write!(f, "f32"),
             BuiltIn::Int => write!(f, "int"),
         }
     }
@@ -81,7 +82,7 @@ impl Display for ArithExprInner {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), Error> {
         match self {
             ArithExprInner::ArithBiOpExpr(expr) => write!(f, "{}", expr),
-            ArithExprInner::ExprUnit(unit) => write!(f, "{}", unit),
+            ArithExprInner::CastExpr(cast) => write!(f, "{}", cast),
         }
     }
 }
@@ -204,10 +205,21 @@ impl Display for FnCall {
     }
 }
 
+impl Display for CastExpr {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), Error> {
+        if let Some(ty) = &self.target_type {
+            write!(f, "({} as {})", self.expr, ty)
+        } else {
+            write!(f, "{}", self.expr)
+        }
+    }
+}
+
 impl Display for ExprUnitInner {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), Error> {
         match self {
             ExprUnitInner::Num(n) => write!(f, "{}", n),
+            ExprUnitInner::Float(f32) => write!(f, "{:?}", f32),
             ExprUnitInner::Id(id) => write!(f, "{}", id),
             ExprUnitInner::ArithExpr(a) => write!(f, "{}", a),
             ExprUnitInner::FnCall(fc) => write!(f, "{}", fc),

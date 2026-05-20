@@ -82,6 +82,10 @@ num = @{
     "0"
     | (ASCII_NONZERO_DIGIT ~ ASCII_DIGIT*)
 }
+// float number
+float_literal=@{
+    (ASCII_DIGIT* ~ "." ~ ASCII_DIGIT+)
+}
 
 // Keywords (using @ for atomic rules to prevent whitespace inside)
 // Example: "let x:i32 = 0;"
@@ -106,7 +110,15 @@ kw_return = @{ "return" ~ &(WHITESPACE | semicolon) }
 kw_i32 = @{ "i32" ~ &(WHITESPACE | semicolon | comma | rparen | lbrace | rbrace | rbracket | op_assign) }
 // Example: "use std;"
 kw_use = @{ "use" ~ WHITESPACE }
-
+// Example: "let count:f32 = 0.0
+kw_f32 = @{ "f32" ~ &(WHITESPACE | semicolon | comma | rparen | lbrace | rbrace | rbracket | op_assign) }
+// as
+kw_as = @{ "as" ~ WHITESPACE}
+// for 
+kw_for = @{ "for" ~ WHITESPACE}
+// in
+//Example: for i in 1..6 
+kw_in = @{ "in" ~ WHITESPACE}
 // Identifier: starts with letter or underscore, followed by letters, digits, or underscores
 // Cannot be a keyword: this step is performed after the keyword is recognized.
 // Examples: "x", "count", "my_getint", "quickread", "arr", "head", "tail", "inq"
@@ -125,6 +137,7 @@ ref_type = {
 // Examples: "i32", "Node", "Queue", "&[i32]"
 type_spec = {
     ref_type
+    | kw_f32
     | kw_i32
     | identifier
 }
@@ -141,6 +154,18 @@ program = {
 // Examples: "use std;", "use a::b::c;"
 use_stmt = {
     kw_use ~ identifier ~ (double_colon ~ identifier)* ~ semicolon
+}
+//rangeBound
+rangeBound={
+    "(" ~ arith_expr ~ ")"
+    | fn_call
+    | num
+    | identifier
+}
+
+// For statement 
+for_stmt = {
+kw_for ~ identifier ~ kw_in ~ rangeBound ~ ".." ~ rangeBound ~ "{" ~ code_block_stmt* ~ "}"
 }
 
 // Program element: variable declaration, struct definition, function declaration or definition
@@ -238,6 +263,7 @@ code_block_stmt = {
     | call_stmt
     | if_stmt
     | while_stmt
+    | for_stmt
     | return_stmt
     | continue_stmt
     | break_stmt
@@ -356,10 +382,14 @@ arith_expr = {
     arith_term ~ (arith_add_op ~ arith_term)*
 }
 
+//cast expression
+castExpr = { expr_unit ~ ("as" ~ type_spec )? }
+
+
 // Arithmetic term: multiplication and division (higher precedence)
 // Examples: "x * 10", "num / base", "a * b / c"
 arith_term = {
-    expr_unit ~ (arith_mul_op ~ expr_unit)*
+    castExpr ~ (arith_mul_op ~ castExpr)*
 }
 
 // Addition and subtraction operators
@@ -376,6 +406,8 @@ expr_unit = {
     lparen ~ arith_expr ~ rparen
     | fn_call
     | ampersand ~ identifier           // address-of: &arr produces &[T] reference from array
+    | op_sub ~ float_literal
+    | float_literal
     | op_sub ~ num  // negative number
     | num
     | identifier ~ expr_suffix*

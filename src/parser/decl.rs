@@ -133,6 +133,12 @@ impl<'a> ParseContext<'a> {
                         inner: ast::TypeSpecifierInner::Reference(Box::new(inner_ts)),
                     }));
                 }
+                Rule::kw_f32 => {
+                    return Ok(Some(ast::TypeSpecifier {
+                        pos,
+                        inner: ast::TypeSpecifierInner::BuiltIn(ast::BuiltIn::F32),
+                    }));
+                }
                 Rule::kw_i32 => {
                     return Ok(Some(ast::TypeSpecifier {
                         pos,

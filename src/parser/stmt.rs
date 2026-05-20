@@ -1,7 +1,7 @@
 use crate::ast;
 
+use super::common::{get_pos, grammar_error, parse_num, Pair, ParseResult, Rule};
 use super::ParseContext;
-use super::common::{ParseResult, Pair, Rule, get_pos, grammar_error};
 
 impl<'a> ParseContext<'a> {
     pub(crate) fn parse_code_block_stmt(&self, pair: Pair) -> ParseResult<Box<ast::CodeBlockStmt>> {
@@ -53,6 +53,11 @@ impl<'a> ParseContext<'a> {
                 Rule::null_stmt => {
                     return Ok(Box::new(ast::CodeBlockStmt {
                         inner: ast::CodeBlockStmtInner::Null(Box::new(ast::NullStmt {})),
+                    }));
+                }
+                Rule::for_stmt => {
+                    return Ok(Box::new(ast::CodeBlockStmt {
+                        inner: ast::CodeBlockStmtInner::For(self.parse_for_stmt(inner)?),
                     }));
                 }
                 _ => {}
@@ -170,9 +175,83 @@ impl<'a> ParseContext<'a> {
         }
 
         Ok(Box::new(ast::WhileStmt {
-            bool_unit: bool_unit
-                .ok_or_else(|| grammar_error("cond.bool_unit", &pair_for_error))?,
+            bool_unit: bool_unit.ok_or_else(|| grammar_error("cond.bool_unit", &pair_for_error))?,
             stmts,
+        }))
+    }
+    fn parse_for_stmt(&self, pair: Pair) -> ParseResult<Box<ast::ForStmt>> {
+        let pair_for_error = pair.clone();
+        let mut var = String::new();
+        let mut start = None;
+        let mut end = None;
+        let mut body = Vec::new();
+        for inner in pair.into_inner() {
+            match inner.as_rule() {
+                Rule::identifier => var = inner.as_str().to_string(),
+                Rule::rangeBound => {
+                    let child = inner.into_inner().next().unwrap();
+                    let expr = match child.as_rule() {
+                        Rule::arith_expr => self.parse_arith_expr(child)?,
+                        Rule::num => {
+                            let pos = get_pos(&child);
+                            let n = parse_num(child)?;
+                            Box::new(ast::ArithExpr {
+                                pos,
+                                inner: ast::ArithExprInner::CastExpr(Box::new(ast::CastExpr {
+                                    expr: Box::new(ast::ExprUnit {
+                                        pos,
+                                        inner: ast::ExprUnitInner::Num(n),
+                                    }),
+                                    target_type: None,
+                                })),
+                            })
+                        }
+                        Rule::identifier => {
+                            let pos = get_pos(&child);
+                            let id = child.as_str().to_string();
+                            Box::new(ast::ArithExpr {
+                                pos,
+                                inner: ast::ArithExprInner::CastExpr(Box::new(ast::CastExpr {
+                                    expr: Box::new(ast::ExprUnit {
+                                        pos,
+                                        inner: ast::ExprUnitInner::Id(id),
+                                    }),
+                                    target_type: None,
+                                })),
+                            })
+                        }
+                        Rule::fn_call => {
+                            let pos = get_pos(&child);
+                            let fn_call = self.parse_fn_call(child)?;
+                            Box::new(ast::ArithExpr {
+                                pos,
+                                inner: ast::ArithExprInner::CastExpr(Box::new(ast::CastExpr {
+                                    expr: Box::new(ast::ExprUnit {
+                                        pos,
+                                        inner: ast::ExprUnitInner::FnCall(fn_call),
+                                    }),
+                                    target_type: None,
+                                })),
+                            })
+                        }
+                        _ => return Err(grammar_error("rangeBound", &pair_for_error)),
+                    };
+                    if start.is_none() {
+                        start = Some(expr);
+                    } else {
+                        end = Some(expr);
+                    }
+                }
+                Rule::code_block_stmt => body.push(*self.parse_code_block_stmt(inner)?),
+                _ => {}
+            }
+        }
+
+        Ok(Box::new(ast::ForStmt {
+            var,
+            start: start.ok_or_else(|| grammar_error("for_stmt start", &pair_for_error))?,
+            end: end.ok_or_else(|| grammar_error("for_stmt end", &pair_for_error))?,
+            body,
         }))
     }
 }
